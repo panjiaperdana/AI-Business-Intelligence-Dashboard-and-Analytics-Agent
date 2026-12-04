@@ -1,0 +1,200 @@
+{
+  "name": "BI - Analytics Agent",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "464beb2a-13f9-455f-8aa3-bcc54a3eed9a",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.2,
+      "position": [
+        0,
+        0
+      ],
+      "id": "ae1e2854-1be1-4299-b161-bba8a84b307f",
+      "name": "Webhook",
+      "webhookId": "464beb2a-13f9-455f-8aa3-bcc54a3eed9a"
+    },
+    {
+      "parameters": {
+        "operation": "getAll",
+        "tableId": "bi_sales",
+        "returnAll": true,
+        "orderBy": "id.desc"
+      },
+      "type": "n8n-nodes-base.supabase",
+      "typeVersion": 1,
+      "position": [
+        224,
+        0
+      ],
+      "id": "6de5dac5-46f8-477e-9c68-eba1e64e4172",
+      "name": "Get many rows",
+      "credentials": {
+        "supabaseApi": {
+          "id": "kmT49YLJ7iUEiGJY",
+          "name": "Supabase account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const rows = $input.all();\n\nlet totalRevenue = 0;\nlet wonDeals = 0;\nlet lostDeals = 0;\n\nconst industryRevenue = {};\nconst salespersonRevenue = {};\n\nfor (const row of rows) {\n\n    const revenue =\n        Number(row.json.revenue);\n\n    totalRevenue += revenue;\n\n    if (\n        row.json.status === \"Won\"\n    ) {\n\n        wonDeals++;\n\n    } else {\n\n        lostDeals++;\n    }\n\n    industryRevenue[\n        row.json.industry\n    ] =\n    (\n        industryRevenue[\n            row.json.industry\n        ] || 0\n    ) + revenue;\n\n    salespersonRevenue[\n        row.json.sales_person\n    ] =\n    (\n        salespersonRevenue[\n            row.json.sales_person\n        ] || 0\n    ) + revenue;\n}\n\nreturn [{\n    json: {\n\n        question:\n            $('Webhook')\n            .first()\n            .json\n            .body\n            .question,\n\n        kpi: {\n\n            totalRevenue,\n\n            totalDeals:\n                rows.length,\n\n            wonDeals,\n\n            lostDeals\n\n        },\n\n        industryRevenue,\n\n        salespersonRevenue\n\n    }\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        448,
+        0
+      ],
+      "id": "b81239a3-1a41-4449-8750-c65c68cc7bd2",
+      "name": "KPI Engine"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=You are a Senior Business Intelligence Consultant.\n\nAnalyze the business metrics provided.\n\nGenerate the following sections:\n\n1. Executive Summary\n\n2. Key Strengths\n\n3. Key Risks\n\n4. Growth Opportunities\n\n5. Recommended Actions\n\nRules:\n\n- Keep the analysis concise.\n- Use bullet points.\n- Focus on business value.\n- Do not generate markdown tables.\n- Maximum 250 words.\n\nUser Request:\n\n{{ $json.question }}\n\nBusiness Metrics:\n\n{{ JSON.stringify($json.kpi) }}\n\nIndustry Revenue:\n\n{{ JSON.stringify($json.industryRevenue) }}\n\nSalesperson Revenue:\n\n{{ JSON.stringify($json.salespersonRevenue) }}",
+        "batching": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.9,
+      "position": [
+        656,
+        0
+      ],
+      "id": "b4f4fe4a-fe1c-463a-b12d-539e82285197",
+      "name": "Basic LLM Chain"
+    },
+    {
+      "parameters": {
+        "model": "openai/gpt-oss-20b",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGroq",
+      "typeVersion": 1,
+      "position": [
+        592,
+        208
+      ],
+      "id": "e325497a-7ba5-4214-afe6-e6dfd6a3e419",
+      "name": "Groq Chat Model",
+      "credentials": {
+        "groqApi": {
+          "id": "kYAjmwwJU3HvaVjO",
+          "name": "Groq account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "return [{\n    json: {\n\n        success: true,\n\n        analysis:\n            $json.text\n\n    }\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1024,
+        0
+      ],
+      "id": "662288c7-5ddc-49c5-b3fe-e33b89a6d2ce",
+      "name": "Format Response"
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        1248,
+        0
+      ],
+      "id": "c41c3866-c0aa-48ac-998b-6f7f8fcebbaa",
+      "name": "Respond to Webhook"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Webhook": {
+      "main": [
+        [
+          {
+            "node": "Get many rows",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get many rows": {
+      "main": [
+        [
+          {
+            "node": "KPI Engine",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "KPI Engine": {
+      "main": [
+        [
+          {
+            "node": "Basic LLM Chain",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Groq Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Basic LLM Chain",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Basic LLM Chain": {
+      "main": [
+        [
+          {
+            "node": "Format Response",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Format Response": {
+      "main": [
+        [
+          {
+            "node": "Respond to Webhook",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "78cadf83-ce77-4543-a334-4c0af6ef15b2",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "51402ffd0eea56733c84d67c0d0545b1f38038946cd1f02a461d2932061bfc12"
+  },
+  "nodeGroups": [],
+  "id": "qakFmP318J8YOboc",
+  "tags": []
+}

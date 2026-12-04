@@ -1,0 +1,118 @@
+{
+  "name": "BI - Dashboard",
+  "nodes": [
+    {
+      "parameters": {
+        "path": "7db5d9cc-0e5d-4ca8-95e1-8d10af2b1de8",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.2,
+      "position": [
+        0,
+        0
+      ],
+      "id": "317857c7-44e4-4a3c-9955-0bafb322c165",
+      "name": "Webhook",
+      "webhookId": "7db5d9cc-0e5d-4ca8-95e1-8d10af2b1de8"
+    },
+    {
+      "parameters": {
+        "operation": "getAll",
+        "tableId": "bi_sales",
+        "limit": 100,
+        "orderBy": "id.desc"
+      },
+      "type": "n8n-nodes-base.supabase",
+      "typeVersion": 1,
+      "position": [
+        224,
+        0
+      ],
+      "id": "883dcd4a-7e5c-4489-85b7-6ca04759429f",
+      "name": "Get many rows",
+      "credentials": {
+        "supabaseApi": {
+          "id": "kmT49YLJ7iUEiGJY",
+          "name": "Supabase account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        624,
+        0
+      ],
+      "id": "10982d19-638b-4858-a903-0f310e314fcb",
+      "name": "Respond to Webhook"
+    },
+    {
+      "parameters": {
+        "jsCode": "const rows = $input.all();\n\nlet totalRevenue = 0;\nlet wonDeals = 0;\nlet lostDeals = 0;\n\nconst industryRevenue = {};\nconst salespersonRevenue = {};\n\nfor (const row of rows) {\n\n    const revenue =\n        Number(row.json.revenue);\n\n    totalRevenue += revenue;\n\n    if (\n        row.json.status === \"Won\"\n    ) {\n        wonDeals++;\n    }\n    else {\n        lostDeals++;\n    }\n\n    industryRevenue[\n        row.json.industry\n    ] =\n        (\n            industryRevenue[\n                row.json.industry\n            ] || 0\n        ) + revenue;\n\n    salespersonRevenue[\n        row.json.sales_person\n    ] =\n        (\n            salespersonRevenue[\n                row.json.sales_person\n            ] || 0\n        ) + revenue;\n}\n\nreturn [{\n    json: {\n\n        success: true,\n\n        kpi: {\n            totalRevenue,\n            totalDeals: rows.length,\n            wonDeals,\n            lostDeals\n        },\n\n        industryRevenue,\n\n        salespersonRevenue,\n\n        sales:\n            rows.map(\n                row => row.json\n            )\n    }\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        416,
+        0
+      ],
+      "id": "52327c21-7699-4a48-ba5a-6dccf5acdad3",
+      "name": "Data Format"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Webhook": {
+      "main": [
+        [
+          {
+            "node": "Get many rows",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get many rows": {
+      "main": [
+        [
+          {
+            "node": "Data Format",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Data Format": {
+      "main": [
+        [
+          {
+            "node": "Respond to Webhook",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "858c22c9-ff00-4826-a0e3-33788f070d37",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "51402ffd0eea56733c84d67c0d0545b1f38038946cd1f02a461d2932061bfc12"
+  },
+  "nodeGroups": [],
+  "id": "WgfFSNOJXjME2xhe",
+  "tags": []
+}
